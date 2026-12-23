@@ -103,8 +103,8 @@ export async function POST(req: NextRequest) {
         typeof input.providerId === "string"
           ? input.providerId
           : typeof input.provider === "string"
-          ? input.provider
-          : undefined;
+            ? input.provider
+            : undefined;
       const providerFromHeader = req.headers.get("x-ai-provider");
       const providerRaw = providerFromBody ?? providerFromHeader;
       const providerNormalized = normalizeProviderId(providerRaw);
@@ -129,6 +129,8 @@ export async function POST(req: NextRequest) {
           )
         );
       }
+
+      const modelId = typeof input.modelId === "string" ? input.modelId : undefined;
 
       const trimmedSongName =
         typeof songName === "string" ? songName.trim() : "";
@@ -188,6 +190,7 @@ export async function POST(req: NextRequest) {
       const inputPayload = {
         ...songInput,
         providerId,
+        modelId,
       } as unknown as Prisma.InputJsonValue;
 
       try {
@@ -209,7 +212,7 @@ export async function POST(req: NextRequest) {
       // Step 3: Call AI Text Generation
       let textResult;
       try {
-        textResult = await generatePackage(songInput, providerId, providerKey);
+        textResult = await generatePackage(songInput, providerId, providerKey, modelId);
       } catch (error: any) {
         throw new Error(`Text generation failed: ${error.message}`);
       }

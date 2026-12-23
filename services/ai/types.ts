@@ -11,6 +11,7 @@ export interface TextModel {
     apiKey: string;
     schema?: unknown;
     system?: string;
+    modelId?: string;
   }): Promise<T>;
 }
 
@@ -20,6 +21,7 @@ export interface ImageModel {
     apiKey: string;
     aspectRatio: "16:9" | "1:1";
     inputImage?: { data: string; mimeType?: string };
+    modelId?: string;
   }): Promise<{ imageUrl: string; base64?: string }>;
 }
 

@@ -12,7 +12,7 @@ export const normalizeHashtags = (value: unknown): string[] => {
 
   if (typeof value === "string") {
     return value
-      .split(/[,\\n]/)
+      .split(/[,\n]/)
       .map((tag) => tag.trim().replace(/^#/, ""))
       .filter(Boolean);
   }

@@ -169,6 +169,7 @@ export const en = {
 	'label.tone': 'Tone',
 	'label.hashtags': 'Hashtags',
 	'label.aiProvider': 'AI Provider',
+	'label.aiModel': 'AI Model',
 	'label.songDetails': 'Song Details',
 	'label.songName': 'Song Name',
 	'label.stylePrompt': 'Style Prompt',

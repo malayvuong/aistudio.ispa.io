@@ -1,4 +1,4 @@
-import { PutObjectCommand, PutObjectCommandInput } from '@aws-sdk/client-s3';
+import { PutObjectCommand, PutObjectCommandInput, S3Client } from '@aws-sdk/client-s3';
 import { getS3Client, getBucketName, getEndpoint } from './s3-client';
 
 /**
@@ -15,31 +15,31 @@ import { getS3Client, getBucketName, getEndpoint } from './s3-client';
 const detectContentType = (buffer: Buffer, url?: string): string => {
   // Check magic bytes for common image formats
   const header = buffer.subarray(0, 4);
-  
+
   // JPEG: FF D8 FF
   if (header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff) {
     return 'image/jpeg';
   }
-  
+
   // PNG: 89 50 4E 47
   if (header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47) {
     return 'image/png';
   }
-  
+
   // WebP: Check for RIFF header and WEBP
   if (buffer.length >= 12) {
     const webpHeader = buffer.subarray(0, 12);
-    if (webpHeader.toString('ascii', 0, 4) === 'RIFF' && 
-        webpHeader.toString('ascii', 8, 12) === 'WEBP') {
+    if (webpHeader.toString('ascii', 0, 4) === 'RIFF' &&
+      webpHeader.toString('ascii', 8, 12) === 'WEBP') {
       return 'image/webp';
     }
   }
-  
+
   // GIF: 47 49 46 38
   if (header[0] === 0x47 && header[1] === 0x49 && header[2] === 0x46 && header[3] === 0x38) {
     return 'image/gif';
   }
-  
+
   // Try to infer from URL extension if available
   if (url) {
     const urlLower = url.toLowerCase();
@@ -48,7 +48,7 @@ const detectContentType = (buffer: Buffer, url?: string): string => {
     if (urlLower.includes('.webp')) return 'image/webp';
     if (urlLower.includes('.gif')) return 'image/gif';
   }
-  
+
   // Default to PNG
   return 'image/png';
 };
@@ -85,27 +85,29 @@ const generateFileName = (folderPath: string, extension: string = 'png'): string
  */
 export async function uploadImageFromUrl(
   tempUrl: string,
-  folderPath: string
+  folderPath: string,
+  dependencies: { s3Client?: S3Client; fetch?: typeof fetch } = {}
 ): Promise<string> {
   try {
     // Step 1: Fetch the image from the temporary URL
-    const response = await fetch(tempUrl);
-    
+    const fetchFn = dependencies.fetch || fetch;
+    const response = await fetchFn(tempUrl);
+
     if (!response.ok) {
       throw new Error(`Failed to fetch image from URL: ${response.status} ${response.statusText}`);
     }
-    
+
     // Step 2: Convert response to Buffer/ArrayBuffer
     const arrayBuffer = await response.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    
+
     // Detect content type from buffer magic bytes
     const contentType = detectContentType(buffer, tempUrl);
     const extension = contentType.split('/')[1] || 'png';
-    
+
     // Generate unique file name with folder path
     const key = generateFileName(folderPath, extension);
-    
+
     // Step 3: Prepare S3 upload parameters
     const bucketName = getBucketName();
     const params: PutObjectCommandInput = {
@@ -114,17 +116,17 @@ export async function uploadImageFromUrl(
       Body: buffer,
       ContentType: contentType,
     };
-    
+
     // Upload to S3 using PutObjectCommand
     const command = new PutObjectCommand(params);
-    const s3Client = getS3Client();
+    const s3Client = dependencies.s3Client || getS3Client();
     await s3Client.send(command);
-    
+
     // Step 4: Construct and return the permanent public URL
     // Format: {Endpoint}/{BucketName}/{Key}
     const endpoint = getEndpoint();
     const publicUrl = `${endpoint}/${bucketName}/${key}`;
-    
+
     return publicUrl;
   } catch (error) {
     if (error instanceof Error) {
@@ -148,13 +150,14 @@ export async function uploadImageFromUrl(
  */
 export async function uploadBase64Image(
   base64: string,
-  folderPath: string
+  folderPath: string,
+  dependencies: { s3Client?: S3Client } = {}
 ): Promise<string> {
   try {
     // Remove data URL prefix if present (e.g., "data:image/png;base64,")
     let base64Data = base64;
     let contentType = 'image/png'; // Default
-    
+
     if (base64.startsWith('data:')) {
       const matches = base64.match(/^data:([^;]+);base64,(.+)$/);
       if (matches) {
@@ -173,22 +176,22 @@ export async function uploadBase64Image(
         }
       }
     }
-    
+
     // Convert base64 to buffer
     const buffer = Buffer.from(base64Data, 'base64');
-    
+
     // Validate buffer is actually an image by checking magic bytes
     const detectedContentType = detectContentType(buffer);
     if (detectedContentType !== 'image/png' && contentType === 'image/png') {
       // Use detected type if it's more accurate
       contentType = detectedContentType;
     }
-    
+
     const extension = contentType.split('/')[1] || 'png';
-    
+
     // Generate unique file name
     const fileName = generateFileName(folderPath, extension);
-    
+
     // Prepare S3 upload parameters
     const bucketName = getBucketName();
     const params: PutObjectCommandInput = {
@@ -199,17 +202,17 @@ export async function uploadBase64Image(
       // Make the object publicly readable (adjust ACL as needed)
       // ACL: 'public-read', // Uncomment if your S3/MinIO setup supports ACLs
     };
-    
+
     // Upload to S3
     const command = new PutObjectCommand(params);
-    const s3Client = getS3Client();
+    const s3Client = dependencies.s3Client || getS3Client();
     await s3Client.send(command);
-    
+
     // Construct and return the public URL
     // Format: {Endpoint}/{BucketName}/{Key}
     const endpoint = getEndpoint();
     const publicUrl = `${endpoint}/${bucketName}/${fileName}`;
-    
+
     return publicUrl;
   } catch (error) {
     if (error instanceof Error) {

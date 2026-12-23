@@ -22,7 +22,8 @@ const UID_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export async function getOrCreateUserId(
   req: NextRequest,
-  resCookies: CookieSetter
+  resCookies: CookieSetter,
+  deps: { prisma?: any } = {}
 ): Promise<string | null> {
   const existingUserId = req.cookies.get(UID_COOKIE)?.value;
   const userId = existingUserId ?? randomUUID();
@@ -38,7 +39,8 @@ export async function getOrCreateUserId(
   }
 
   try {
-    await prisma.user.upsert({
+    const db = deps.prisma || prisma;
+    await db.user.upsert({
       where: { id: userId },
       update: {},
       create: { id: userId },

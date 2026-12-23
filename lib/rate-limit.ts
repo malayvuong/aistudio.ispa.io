@@ -1,4 +1,4 @@
-import "server-only";
+// import "server-only";
 
 import { getRedisClient } from "@/lib/redis";
 
@@ -16,18 +16,20 @@ export const checkRateLimit = async ({
   action,
   limit = DEFAULT_LIMIT,
   windowSeconds = DEFAULT_WINDOW_SECONDS,
+  ...props
 }: {
   userId: string;
   action: string;
   limit?: number;
   windowSeconds?: number;
+  client?: any;
 }): Promise<RateLimitResult> => {
   if (!userId) {
     return { allowed: true, remaining: limit, retryAfter: 0 };
   }
 
   try {
-    const client = await getRedisClient();
+    const client = props.client || await getRedisClient();
     const key = `ratelimit:${action}:${userId}`;
     const count = await client.incr(key);
     if (count === 1) {

@@ -20,7 +20,7 @@ export const consumeRerunPayload = (expectedFeature?: string): RerunPayload | nu
 
   try {
     const parsed = JSON.parse(raw) as { feature?: string; input?: unknown };
-    if (expectedFeature && parsed.feature !== expectedFeature) {
+    if (expectedFeature && parsed.feature && parsed.feature !== expectedFeature) {
       return null;
     }
     if (!isRecord(parsed.input)) {

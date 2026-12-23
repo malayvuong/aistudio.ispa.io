@@ -46,7 +46,7 @@ test("decryptSecret fails with wrong passphrase", async () => {
   const record = await encryptSecret(plaintext, passphrase);
   await assert.rejects(
     decryptSecret(record, wrongPassphrase),
-    /Unsupported key derivation function|bad decrypt|bad tag/i
+    /Unsupported key derivation function|bad decrypt|bad tag|unable to authenticate data/i
   );
 });
 

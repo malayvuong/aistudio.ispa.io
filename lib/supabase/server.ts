@@ -13,11 +13,18 @@ const getEnv = () => {
   return { url, anonKey };
 };
 
-export const createSupabaseServerClient = async () => {
+export const createSupabaseServerClient = async (
+  deps: {
+    cookies?: () => Promise<any>;
+    factory?: typeof createServerClient;
+  } = {}
+) => {
   const { url, anonKey } = getEnv();
-  const cookieStore = await cookies();
+  const cookieFn = deps.cookies || cookies;
+  const cookieStore = await cookieFn();
+  const create = deps.factory || createServerClient;
 
-  return createServerClient(url, anonKey, {
+  return create(url, anonKey, {
     cookies: {
       get(name: string) {
         return cookieStore.get(name)?.value;
@@ -58,8 +65,8 @@ export const getSupabaseUserFromRequest = async (request: NextRequest) => {
         get(name: string) {
           return request.cookies.get(name)?.value;
         },
-        set(_name: string, _value: string, _options: CookieOptions) {},
-        remove(_name: string, _options: CookieOptions) {},
+        set(_name: string, _value: string, _options: CookieOptions) { },
+        remove(_name: string, _options: CookieOptions) { },
       },
     });
 

@@ -1,4 +1,4 @@
-import "server-only";
+// import "server-only";
 
 import { randomUUID } from "crypto";
 
@@ -46,16 +46,22 @@ export const getOrCreateSid = (cookies: CookieGetter, setCookie: CookieSetter) =
 export const setUnlockedProviders = async (
   sid: string,
   providersMap: UnlockedProvidersMap,
-  ttlSeconds = DEFAULT_TTL_SECONDS
+  ttlSeconds = DEFAULT_TTL_SECONDS,
+  deps: { getRedisClient?: () => Promise<any> } = {}
 ) => {
-  const client = await getRedisClient();
+  const getRedis = deps.getRedisClient || getRedisClient;
+  const client = await getRedis();
   const key = getProvidersKey(sid);
   const payload = JSON.stringify(providersMap);
   await client.set(key, payload, { EX: ttlSeconds });
 };
 
-export const getUnlockedProviders = async (sid: string): Promise<UnlockedProvidersMap | null> => {
-  const client = await getRedisClient();
+export const getUnlockedProviders = async (
+  sid: string,
+  deps: { getRedisClient?: () => Promise<any> } = {}
+): Promise<UnlockedProvidersMap | null> => {
+  const getRedis = deps.getRedisClient || getRedisClient;
+  const client = await getRedis();
   const key = getProvidersKey(sid);
   const payload = await client.get(key);
 

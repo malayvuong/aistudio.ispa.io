@@ -5,8 +5,11 @@ export type CurrentUser = {
   email: string | null;
 };
 
-export const getCurrentUser = async (): Promise<CurrentUser | null> => {
-  const supabase = await createSupabaseServerClient();
+export const getCurrentUser = async (
+  deps: { supabaseFactory?: () => Promise<any> } = {}
+): Promise<CurrentUser | null> => {
+  const factory = deps.supabaseFactory || createSupabaseServerClient;
+  const supabase = await factory();
   const { data, error } = await supabase.auth.getUser();
 
   if (error || !data.user) {

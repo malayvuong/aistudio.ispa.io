@@ -6,13 +6,21 @@ type RequireUserOptions = {
   redirectTo?: string | null;
 };
 
-export const requireUser = async (options: RequireUserOptions = {}) => {
-  const user = await getCurrentUser();
+export const requireUser = async (
+  options: RequireUserOptions = {},
+  deps: {
+    getCurrentUser?: () => Promise<any>;
+    redirect?: (url: string) => never;
+  } = {}
+) => {
+  const getUser = deps.getCurrentUser || getCurrentUser;
+  const user = await getUser();
   if (!user) {
     if (options.redirectTo === null) {
       return null;
     }
-    redirect(options.redirectTo ?? "/login");
+    const redirectFn = deps.redirect || redirect;
+    redirectFn(options.redirectTo ?? "/login");
   }
   return user;
 };

@@ -30,6 +30,11 @@ beforeEach(() => {
     writable: true,
     configurable: true,
   });
+  Object.defineProperty(global, "localStorage", {
+    value: localStorageMock,
+    writable: true,
+    configurable: true,
+  });
   localStorageMock.clear();
 });
 
@@ -37,6 +42,7 @@ afterEach(() => {
   localStorageMock.clear();
   // Clean up window mock
   delete (global as any).window;
+  delete (global as any).localStorage;
 });
 
 test("storeRerunPayload stores payload in localStorage", () => {

@@ -13,11 +13,13 @@ const textModel: TextModel = {
     system,
     schema,
     apiKey,
+    modelId,
   }: {
     prompt: string;
     system?: string;
     schema?: unknown;
     apiKey: string;
+    modelId?: string;
   }) {
     const apiKeyValue = getApiKey(apiKey);
     const schemaHint = schema
@@ -34,7 +36,7 @@ const textModel: TextModel = {
         Authorization: `Bearer ${apiKeyValue}`,
       },
       body: JSON.stringify({
-        model: "grok-4",
+        model: modelId || "grok-4",
         stream: false,
         temperature: 0.7,
         messages: [

@@ -5,9 +5,13 @@ type EnsurePrismaUserInput = {
   email?: string | null;
 };
 
-export const ensurePrismaUser = async ({ id, email }: EnsurePrismaUserInput) => {
+export const ensurePrismaUser = async (
+  { id, email }: EnsurePrismaUserInput,
+  deps: { prisma?: any } = {}
+) => {
   try {
-    await prisma.user.upsert({
+    const db = deps.prisma || prisma;
+    await db.user.upsert({
       where: { id },
       update: { email: email ?? null },
       create: { id, email: email ?? null },

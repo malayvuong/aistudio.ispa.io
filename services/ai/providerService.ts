@@ -540,6 +540,8 @@ const buildMusicPrompt = (input: MusicInput) => {
     ...(isVietnameseContext ? ["Bamboo Flute", "Zither (Dan Tranh)"] : []),
   ]);
 
+  const isVietnameseChannel = input.channelName === "Ma Vương Nhị Diện";
+
   const vocals = (() => {
     const vocalSet = new Set<string>([...vocalsInput, ...detectedVocals]);
     const wantsDuet =
@@ -555,10 +557,19 @@ const buildMusicPrompt = (input: MusicInput) => {
 
     const vocalList = dedupe(Array.from(vocalSet));
     const hasVocalCue = vocalList.some((item) => item !== "Instrumental (No Vocals)");
+    
+    // NEW LOGIC: Add Vietnamese prefix for Ma Vương Nhị Diện channel
+    const finalVocals = vocalList.map(vocal => {
+        if (isVietnameseChannel && vocal !== "Instrumental (No Vocals)" && !vocal.toLowerCase().includes("vietnamese")) {
+            return `Vietnamese ${vocal}`;
+        }
+        return vocal;
+    });
+
     if (hasVocalCue) {
-      return vocalList.filter((item) => item !== "Instrumental (No Vocals)");
+      return finalVocals.filter((item) => item !== "Instrumental (No Vocals)");
     }
-    return vocalList;
+    return finalVocals;
   })();
 
   const inferTempo = () => {
@@ -606,7 +617,7 @@ const buildMusicPrompt = (input: MusicInput) => {
     3. **Infer Tempo:** If lyrics or vibes suggest "Sad/Emotional", imply a slower tempo. If "High Energy", imply upbeat.
     4. **Format:** Output ONLY a comma-separated string.
        - Structure: [Main Genre], [Sub-Genre], [Mood/Atmosphere], [Tempo], [Lead Instruments], [Vocal Type], [Technical keywords].
-       - Example: "Vietnamese Pop, Folk Ballad, Emotional, Slow Tempo, Acoustic Guitar, Bamboo Flute, Male and Female Duet, High Fidelity"
+       - Example: "Vietnamese Pop, Folk Ballad, Emotional, Slow Tempo, Acoustic Guitar, Bamboo Flute, Male and Female Duet, High Fidelity, Wide Stereo Field"
     5. **Handling "Duet" or Complex Vocals:**
        - If lyrics show alternating Male/Female parts, strictly output: "Male and Female Duet".
     6. **Handling Vietnamese Context:**
@@ -622,29 +633,29 @@ const buildMusicPrompt = (input: MusicInput) => {
 const buildAlbumPrompt = (input: AlbumInput) => {
   // 1. Kiểm tra Vocal
   const hasVocalTrack = typeof input.vocalTrackNumber === 'number' && input.vocalTrackNumber > 0;
-  
+
   // 2. LOGIC MỚI: Phát hiện nhu cầu "Focus/Chill" (Đã mở rộng từ khóa)
   const keywords = (input.subject + " " + input.musicalElements).toLowerCase();
   const isFocusMode = keywords.includes("study") ||
-      keywords.includes("focus") ||
-      keywords.includes("sleep") ||
-      keywords.includes("relax") ||
-      keywords.includes("meditation") ||
-      keywords.includes("reading") ||
-      keywords.includes("coding") ||
-      keywords.includes("work") ||
-      keywords.includes("ambient");
-  
+    keywords.includes("focus") ||
+    keywords.includes("sleep") ||
+    keywords.includes("relax") ||
+    keywords.includes("meditation") ||
+    keywords.includes("reading") ||
+    keywords.includes("coding") ||
+    keywords.includes("work") ||
+    keywords.includes("ambient");
+
   // 3. Xây dựng chiến lược
   // Nếu là Focus Mode, ép BPM dao động thấp.
   const flowStrategy = isFocusMode
-      ? "Maintain a consistent, steady energy (" + (input.tier === 1 ? "Slow Burn Epic" : "Steady Flow") + ") suitable for deep concentration. Avoid sudden BPM spikes. Create variations in texture rather than speed."
-      : "Plan a rising energy curve: Start atmospheric -> Build tension -> Climax -> Release/Outro.";
-  
+    ? "Maintain a consistent, steady energy (" + (input.tier === 1 ? "Slow Burn Epic" : "Steady Flow") + ") suitable for deep concentration. Avoid sudden BPM spikes. Create variations in texture rather than speed."
+    : "Plan a rising energy curve: Start atmospheric -> Build tension -> Climax -> Release/Outro.";
+
   const bpmGuide = isFocusMode
-      ? "Keep BPM relatively stable (e.g., within 60-90 range) to prevent breaking the listener's concentration."
-      : "Allow BPM to evolve naturally from slow intro to fast climax.";
-  
+    ? "Keep BPM relatively stable (e.g., within 60-90 range) to prevent breaking the listener's concentration."
+    : "Allow BPM to evolve naturally from slow intro to fast climax.";
+
   const channelContext = formatChannelContext(input.channelName, input.channelDefaults);
   const socialLinksContext = buildSocialLinksContext(input.socialLinks);
 
@@ -680,7 +691,7 @@ const buildAlbumPrompt = (input: AlbumInput) => {
          * **Vocals Rule:** ${hasVocalTrack
       ? `- Track #${input.vocalTrackNumber}: Include tag "Male/Female Vocals" and "Emotional Peak". \n           - All other tracks: Include tag "Instrumental".`
       : `- ALL tracks: Include tag "Instrumental". Do not request vocals.`
-  }
+    }
     
     4. **YouTube Description:** Write a description emphasizing the "Journey" aspect of the album.
     5. **SEO Tags:** 15 tags optimized for "Full Album", "Mix", and the specific Genre.
@@ -696,7 +707,8 @@ const buildAlbumPrompt = (input: AlbumInput) => {
 export const generatePackage = async (
   input: SongInput,
   providerId: AIProviderId,
-  apiKey: string
+  apiKey: string,
+  modelId?: string
 ): Promise<PackagingResult> => {
   const provider = getProvider(providerId);
   const processedLyrics = cleanLyrics(input.lyrics);
@@ -705,6 +717,7 @@ export const generatePackage = async (
     prompt,
     apiKey,
     schema: PACKAGE_SCHEMA,
+    modelId,
   });
   const result = assertPackagingResult(data);
 
@@ -721,7 +734,8 @@ export const generatePackage = async (
 export const generateMusicPrompt = async (
   input: MusicInput,
   providerId: AIProviderId,
-  apiKey: string
+  apiKey: string,
+  modelId?: string
 ): Promise<MusicResult> => {
   const provider = getProvider(providerId);
   const prompt = buildMusicPrompt(input);
@@ -729,13 +743,15 @@ export const generateMusicPrompt = async (
     prompt,
     apiKey,
     schema: MUSIC_SCHEMA,
+    modelId,
   });
 };
 
 export const generateAlbum = async (
   input: AlbumInput,
   providerId: AIProviderId,
-  apiKey: string
+  apiKey: string,
+  modelId?: string
 ): Promise<AlbumResult> => {
   const provider = getProvider(providerId);
   const prompt = buildAlbumPrompt(input);
@@ -743,6 +759,7 @@ export const generateAlbum = async (
     prompt,
     apiKey,
     schema: ALBUM_SCHEMA,
+    modelId,
   });
   const result = normalizeAlbumResult(data, input);
   if (result.youtubeDescription) {
@@ -757,7 +774,8 @@ export const generateAlbum = async (
 export const generateVisualAssets = async (
   input: { prompt: string; songName: string },
   providerId: AIProviderId,
-  apiKey: string
+  apiKey: string,
+  modelId?: string
 ): Promise<VisualAssets> => {
   const provider = getProvider(providerId);
   const cleanSongName = sanitizeSongName(input.songName);
@@ -767,6 +785,7 @@ export const generateVisualAssets = async (
       prompt: `${input.prompt} --no text`,
       aspectRatio: "16:9",
       apiKey,
+      modelId,
     });
 
     if (!base.base64) {
@@ -777,6 +796,7 @@ export const generateVisualAssets = async (
       prompt: `Crop this image to a square (1:1 aspect ratio) and overlay the song title "${cleanSongName}" using a font style that matches the image's mood. Ensure the text is legible.`,
       aspectRatio: "1:1",
       apiKey,
+      modelId,
       inputImage: { data: base.base64, mimeType: "image/png" },
     });
 
@@ -784,6 +804,7 @@ export const generateVisualAssets = async (
       prompt: `Edit this image to add the text "${cleanSongName}". Analyze the image for negative space, dark areas, or open sky. Place the text intelligently in one of these high-contrast areas (like corners or sides) to ensure maximum readability and artistic balance. Do NOT default to the center unless it's the only clear spot. Use a cinematic font style.`,
       aspectRatio: "16:9",
       apiKey,
+      modelId,
       inputImage: { data: base.base64, mimeType: "image/png" },
     });
 

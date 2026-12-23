@@ -9,7 +9,10 @@ const getEnv = () => {
   return { url, anonKey };
 };
 
-export const createSupabaseBrowserClient = () => {
+export const createSupabaseBrowserClient = (
+  deps: { factory?: typeof createBrowserClient } = {}
+) => {
   const { url, anonKey } = getEnv();
-  return createBrowserClient(url, anonKey);
+  const create = deps.factory || createBrowserClient;
+  return create(url, anonKey);
 };

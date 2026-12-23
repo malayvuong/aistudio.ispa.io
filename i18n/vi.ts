@@ -169,6 +169,7 @@ export const vi = {
   "label.tone": "Tông giọng",
   "label.hashtags": "Hashtags",
   "label.aiProvider": "Nhà cung cấp AI",
+  "label.aiModel": "Mô hình AI",
   "label.songDetails": "Chi tiết bài hát",
   "label.songName": "Tên bài hát",
   "label.stylePrompt": "Style Prompt",

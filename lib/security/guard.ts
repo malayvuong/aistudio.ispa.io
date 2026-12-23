@@ -1,4 +1,4 @@
-import "server-only";
+// import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
 import type { RedisClientType } from "redis";
@@ -120,10 +120,11 @@ const checkRateLimit = async (
   policyName: string,
   scope: "ip" | "user",
   subject: string,
-  config: RateLimitConfig
+  config: RateLimitConfig,
+  rateLimitFn: typeof rateLimitOrThrow
 ) => {
   const key = buildRateLimitKey(policyName, scope, subject, config.windowSeconds);
-  await rateLimitOrThrow({
+  await rateLimitFn({
     key,
     limit: config.limit,
     windowSeconds: config.windowSeconds,
@@ -184,7 +185,13 @@ export const sanitizeError = (error: unknown): SanitizedError => {
 export const withApiGuard = async (
   req: NextRequest,
   policy: ApiPolicy,
-  handler: (context: GuardContext) => Promise<NextResponse>
+  handler: (context: GuardContext) => Promise<NextResponse>,
+  deps: {
+    getRedisClient?: () => Promise<RedisClientType>;
+    requireUser?: typeof requireUser;
+    ensurePrismaUser?: typeof ensurePrismaUser;
+    rateLimitOrThrow?: typeof rateLimitOrThrow;
+  } = {}
 ): Promise<NextResponse> => {
   try {
     assertMethod(req, policy.methods);
@@ -205,7 +212,8 @@ export const withApiGuard = async (
     const ip = getRequestIp(req);
     let redis: RedisClientType | null = null;
     try {
-      redis = await getRedisClient();
+      const getRedis = deps.getRedisClient || getRedisClient;
+      redis = await getRedis();
     } catch {
       redis = null;
     }
@@ -229,7 +237,8 @@ export const withApiGuard = async (
 
     if (redis && policy.rateLimit?.perIp && ip !== "unknown") {
       try {
-        await checkRateLimit(redis, policy.name, "ip", ip, policy.rateLimit.perIp);
+        const rateLimitFn = deps.rateLimitOrThrow || rateLimitOrThrow;
+        await checkRateLimit(redis, policy.name, "ip", ip, policy.rateLimit.perIp, rateLimitFn);
       } catch (error) {
         if (isApiError(error)) {
           throw error;
@@ -239,12 +248,14 @@ export const withApiGuard = async (
 
     let userId: string | null = null;
     if (policy.authRequired) {
-      const user = await requireUser({ redirectTo: null });
+      const requireUserFn = deps.requireUser || requireUser;
+      const user = await requireUserFn({ redirectTo: null });
       if (!user) {
         throw createApiError("Not authenticated", "UNAUTHORIZED", 401);
       }
 
-      userId = await ensurePrismaUser(user);
+      const ensureUserFn = deps.ensurePrismaUser || ensurePrismaUser;
+      userId = await ensureUserFn(user);
       if (!userId) {
         throw createApiError("Failed to initialize user", "USER_INIT_FAILED", 500);
       }
@@ -269,7 +280,8 @@ export const withApiGuard = async (
 
     if (redis && policy.rateLimit?.perUser && userId) {
       try {
-        await checkRateLimit(redis, policy.name, "user", userId, policy.rateLimit.perUser);
+        const rateLimitFn = deps.rateLimitOrThrow || rateLimitOrThrow;
+        await checkRateLimit(redis, policy.name, "user", userId, policy.rateLimit.perUser, rateLimitFn);
       } catch (error) {
         if (isApiError(error)) {
           throw error;

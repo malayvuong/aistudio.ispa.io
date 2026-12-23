@@ -7,7 +7,7 @@ const globalForPrisma = globalThis as unknown as {
   pgPool: Pool | undefined;
 };
 
-const databaseUrl = process.env.DATABASE_URL ?? process.env.DIRECT_URL;
+const databaseUrl = process.env.DATABASE_URL ?? process.env.DIRECT_URL ?? (process.env.NODE_ENV === 'test' ? 'postgresql://test:test@localhost:5432/test' : undefined);
 
 if (!databaseUrl) {
   throw new Error('DATABASE_URL or DIRECT_URL must be set to initialize Prisma Client.');
